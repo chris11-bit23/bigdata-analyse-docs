@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>130 万条深圳通刷卡数据分析 · 大数据分析项目集</title>
+<link rel="stylesheet" href="assets/style.css"></head><body>
+<header class="top"><div class="wrap"><div class="logo">bigdata<span>_analyse</span></div>
+<nav class="nav"><a href="index.html">项目列表</a><a href="https://github.com/TurboWay/bigdata_analyse" target="_blank" rel="noopener">GitHub 原仓库 ↗</a></nav></div></header>
+<main class="main"><div class="wrap"><div class="panel doc">
+<div class="crumb"><a href="../index.html">项目列表</a> / SZTcard</div>
+<h1>130 万条深圳通刷卡数据分析</h1><div class="toc">
+<ul>
+<li><a href="#1">1. 数据集说明</a></li>
+<li><a href="#2">2. 数据处理</a><ul>
+<li><a href="#21">2.1 数据处理</a></li>
+<li><a href="#22">2.2 数据加载</a></li>
+<li><a href="#23">2.3 数据预览</a></li>
+</ul>
+</li>
+<li><a href="#3">3. 数据分析可视化</a><ul>
+<li><a href="#31">3.1 乘客主题</a><ul>
+<li><a href="#_1">(整体) 通勤费用</a></li>
+<li><a href="#_2">(整体) 出行时间分布</a></li>
+<li><a href="#_3">(地铁) 通勤时间</a></li>
+</ul>
+</li>
+<li><a href="#32">3.2 地铁主题</a><ul>
+<li><a href="#top">(基于站点) 进站人流量 top</a></li>
+<li><a href="#top_1">(基于站点) 出站人流量 top</a></li>
+<li><a href="#top_2">(基于站点) 进出站人流量 top</a></li>
+<li><a href="#top_3">(基于站点) 站点收入 top</a></li>
+<li><a href="#top_4">(基于线路) 运输贡献度 top</a></li>
+<li><a href="#top_5">(基于线路) 运输效率 top</a></li>
+<li><a href="#top_6">(基于线路) 换乘比例 top</a></li>
+<li><a href="#top_7">(基于线路) 线路收入 top</a></li>
+</ul>
+</li>
+<li><a href="#33">3.3 巴士主题</a><ul>
+<li><a href="#top_8">(基于公司) 巴士公司收入 top</a></li>
+<li><a href="#top_9">(基于公司) 巴士公司运输贡献度 top</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li><a href="#_4">参考</a></li>
+</ul>
+</div>
+<h1 id="1">1. 数据集说明</h1>
+<p>这是一份来自深圳市政府数据开放平台的深圳通刷卡数据，时间区间为 2018-08-31 到 2018-09-01，总计 1,337,000 条记录，大小为 335 M，包含 11 个字段。</p>
+<blockquote>
+<p>深圳通是由深圳市运输局监制、深圳市公共交通结算管理中心发行的一款即可优惠乘坐深圳市公交车，深圳地铁和商店消费的一种储值卡。</p>
+</blockquote>
+<h1 id="2">2. 数据处理</h1>
+<h2 id="21">2.1 数据处理</h2>
+<p>源数据存的是 json 格式的数据，先使用 python 对数据做一下清洗，然后保存为 csv 数据文件。</p>
+<pre><code class="language-python">### 解析 json 数据文件
+path = r&quot;C:\Users\Administrator\Desktop\2018record3.jsons&quot;
+data = []
+with open(path, 'r', encoding='utf-8') as f:
+    for line in f.readlines():
+        data += json.loads(line)['data']
+data = pd.DataFrame(data)
+columns = ['card_no', 'deal_date', 'deal_type', 'deal_money', 'deal_value', 'equ_no', 'company_name', 'station', 'car_no', 'conn_mark', 'close_date']
+data = data[columns]  # 调整字段顺序
+data.info()
+
+### 输出处理 
+# 全部都是 交通运输 的刷卡数据
+print(data['company_name'].unique())
+
+# 删除重复值
+# print(data[data.duplicated()])
+data.drop_duplicates(inplace=True)
+data.reset_index(drop=True, inplace=True)
+
+# 缺失值
+# 只有线路站点和车牌号两个字段存在为空，不做处理
+# print(data.isnull().sum())
+
+# 去掉脏数据
+data = data[data['deal_date'] &gt; '2018-08-31']
+
+### 数据保存 
+print(data.info)
+
+# 数据保存为 csv
+data.to_csv('SZTcard.csv', index=False, header=None)
+</code></pre>
+<h2 id="22">2.2 数据加载</h2>
+<p>把清洗好的数据文件上传到 hdfs ，然后加载到 impala，后续就可以直接用 impala 进行数据分析。</p>
+<blockquote>
+<p>与 hive 不同，impala 不支持加载本地数据文件，只能加载 hdfs 数据文件，所以需要先把数据文件上传到 hdfs。</p>
+</blockquote>
+<pre><code class="language-shell"># csv 上传到 hdfs
+hdfs dfs -put SZTcard.csv /tmp/
+</code></pre>
+<pre><code class="language-sql">-- 建表
+CREATE TABLE `sztcard`(
+    `card_no` string COMMENT '卡号',
+    `deal_date` string COMMENT '交易日期时间',
+    `deal_type` string COMMENT '交易类型',
+    `deal_money` float COMMENT '交易金额',
+    `deal_value` float COMMENT '交易值',
+    `equ_no` string COMMENT '设备编码',
+    `company_name` string COMMENT '公司名称',
+    `station` string COMMENT '线路站点',
+    `car_no` string COMMENT '车牌号',
+    `conn_mark` string COMMENT '联程标记',
+    `close_date` string COMMENT '结算日期'
+)
+row format delimited
+fields terminated by ','
+lines terminated by '\n';
+
+-- 加载数据
+LOAD DATA INPATH '/tmp/SZTcard.csv' OVERWRITE INTO TABLE sztcard;
+</code></pre>
+<h2 id="23">2.3 数据预览</h2>
+<p>数据加载完成后，查看一下数据情况，发现有两个金额字段，但是没有给出数值单位。通过红色框框出来的这个旅途（卡号AEAAAACHG ，草铺&gt;&gt;少年宫），到网上 <a href="https://dt.8684.cn/so.php?dtcity=sz&amp;k=p2p&amp;q=%E8%8D%89%E5%9F%94&amp;q1=%E5%B0%91%E5%B9%B4%E5%AE%AB">搜一下</a> ，可以看到票价是 4 元，可见这两个字段都是单位都是 分。并且，deal_value 就是票价，而 deal_money 就是实际的消费金额，所以本次是半价，结合目的地，AEAAAACHG 可能是一张学生卡。</p>
+<p><img alt="image-20210111101058379" src="http://pic.turboway.top/blogimg/image-20210111101058379.png" /></p>
+<p><img alt="image-20210111101224635" src="http://pic.turboway.top/blogimg/image-20210111101224635.png" /></p>
+<p>然后再查看一下数据集的日期分布，可以看到 2018-09-01 数据量比较大，但是时间范围只有半天。而 2018-08-31 相比之下数据量非常少，但是时间范围是一整天，后续在做一些时间上的分析，应该注意到这点。</p>
+<p><img alt="image-20210111135936951" src="http://pic.turboway.top/blogimg/image-20210111135936951.png" /></p>
+<p>最后在看下公司名称分布情况，没有看到什么 某某便利店之类的名称，可见该数据集并没有商店消费的数据，全部都是交通出行的数据。</p>
+<p><img alt="image-20210111103044070" src="http://pic.turboway.top/blogimg/image-20210111103044070.png" /></p>
+<h1 id="3">3. 数据分析可视化</h1>
+<h2 id="31">3.1 乘客主题</h2>
+<h3 id="_1">(整体) 通勤费用</h3>
+<p>整体的通勤次数为 872,761 人次，总费用为 2,414,023 元，平均每次出行花费 2.76 元。</p>
+<p>交通工具上来看，坐巴士平均每次为 1.7 元，坐地铁则要 3.9 元。 </p>
+<p><img alt="image-20210111144558227" src="http://pic.turboway.top/blogimg/image-20210111144558227.png" /></p>
+<p>从交通优惠的普及情况来看，受众还是非常广的，只有 1,235 人次是购买的全票，占比仅为千分之一（1,235 /  872,761）。</p>
+<p><img alt="image-20210111170838225" src="http://pic.turboway.top/blogimg/image-20210111170838225.png" /></p>
+<h3 id="_2">(整体) 出行时间分布</h3>
+<p>2018-08-31 每小时的出行人次，从中可以看到晚高峰是在 18-19 点之间，早高峰在 8-9 点之间，可能由于数据集本身的不完整，所以早高峰看起来不是很明显。</p>
+<p><img alt="image-20210111140713504" src="http://pic.turboway.top/blogimg/image-20210111140713504.png" /></p>
+<p>2018-09-01 每小时的出行人次，从中可以看到早高峰在 8-9 点之间，由于只有半天的数据，所以看不到晚高峰。</p>
+<p><img alt="image-20210111140831849" src="http://pic.turboway.top/blogimg/image-20210111140831849.png" /></p>
+<h3 id="_3">(地铁) 通勤时间</h3>
+<p>由于地铁是进出站都要刷卡，所以可以通过二者之差来计算地铁的通勤时间。平均通勤时间为 29.6 分钟。</p>
+<p><img alt="image-20210111160441381" src="http://pic.turboway.top/blogimg/image-20210111160441381.png" /></p>
+<h2 id="32">3.2 地铁主题</h2>
+<h3 id="top">(基于站点) 进站人流量 top</h3>
+<p><img alt="image-20210111161122771" src="http://pic.turboway.top/blogimg/image-20210111161122771.png" /></p>
+<h3 id="top_1">(基于站点) 出站人流量 top</h3>
+<p><img alt="image-20210111161305207" src="http://pic.turboway.top/blogimg/image-20210111161305207.png" /></p>
+<h3 id="top_2">(基于站点) 进出站人流量 top</h3>
+<p><img alt="image-20210111161623491" src="http://pic.turboway.top/blogimg/image-20210111161623491.png" /></p>
+<h3 id="top_3">(基于站点) 站点收入 top</h3>
+<p><img alt="image-20210111161658050" src="http://pic.turboway.top/blogimg/image-20210111161658050.png" /></p>
+<h3 id="top_4">(基于线路) 运输贡献度 top</h3>
+<p>运输贡献度计算规则：进站算一次，出站并且联程算一次。从下图可以看到 五号线的运输贡献度最高，九号线的贡献度最低。</p>
+<p><img alt="image-20210111162445205" src="http://pic.turboway.top/blogimg/image-20210111162445205.png" /></p>
+<h3 id="top_5">(基于线路) 运输效率 top</h3>
+<p>单程直达每乘客的平均通勤时间可以体现运输效率，从下图可以看到，地铁 9 号线的运输效率最高，平均为 15.81 分钟/人次。</p>
+<p><img alt="image-20210111163147394" src="http://pic.turboway.top/blogimg/image-20210111163147394.png" />  </p>
+<h3 id="top_6">(基于线路) 换乘比例 top</h3>
+<p>从地铁出来后还需要换乘的乘客占比，可以看到 五号线 的换乘比例最高 15.7 %，九号线 换乘比例最低 9.4 %</p>
+<p><img alt="image-20210111164517118" src="http://pic.turboway.top/blogimg/image-20210111164517118.png" /></p>
+<h3 id="top_7">(基于线路) 线路收入 top</h3>
+<p><img alt="image-20210111165131124" src="http://pic.turboway.top/blogimg/image-20210111165131124.png" /></p>
+<h2 id="33">3.3 巴士主题</h2>
+<h3 id="top_8">(基于公司) 巴士公司收入 top</h3>
+<p><img alt="image-20210111171544799" src="http://pic.turboway.top/blogimg/image-20210111171544799.png" /></p>
+<h3 id="top_9">(基于公司) 巴士公司运输贡献度 top</h3>
+<p><img alt="image-20210111171628898" src="http://pic.turboway.top/blogimg/image-20210111171628898.png" /></p>
+<h1 id="_4">参考</h1>
+<p><a href="https://github.com/geekyouth/SZT-bigdata">https://github.com/geekyouth/SZT-bigdata</a></p><div class="src"><h4>原始文件</h4><ul><li><a href="https://github.com/TurboWay/bigdata_analyse/blob/main/SZTcard/analyse.sql" target="_blank" rel="noopener">analyse.sql</a></li><li><a href="https://github.com/TurboWay/bigdata_analyse/blob/main/SZTcard/etl.py" target="_blank" rel="noopener">etl.py</a></li><li><a href="https://github.com/TurboWay/bigdata_analyse/blob/main/SZTcard/table.sql" target="_blank" rel="noopener">table.sql</a></li><li><a href="https://github.com/TurboWay/bigdata_analyse/blob/main/SZTcard/%E6%B7%B1%E5%9C%B3%E9%80%9A%E5%88%B7%E5%8D%A1%E6%95%B0%E6%8D%AE%E5%88%86%E6%9E%90.md" target="_blank" rel="noopener">深圳通刷卡数据分析.md</a></li></ul></div>
+</div></div></main>
+<footer>大数据分析项目集 · 数据源自 TurboWay/bigdata_analyse</footer>
+</body></html>

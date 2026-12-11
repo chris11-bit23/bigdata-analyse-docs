@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>6000 条倒闭企业数据分析 · 大数据分析项目集</title>
+<link rel="stylesheet" href="assets/style.css"></head><body>
+<header class="top"><div class="wrap"><div class="logo">bigdata<span>_analyse</span></div>
+<nav class="nav"><a href="index.html">项目列表</a><a href="https://github.com/TurboWay/bigdata_analyse" target="_blank" rel="noopener">GitHub 原仓库 ↗</a></nav></div></header>
+<main class="main"><div class="wrap"><div class="panel doc">
+<div class="crumb"><a href="../index.html">项目列表</a> / DeathCompany</div>
+<h1>6000 条倒闭企业数据分析</h1><div class="note">此项目原文件为 Jupyter Notebook。下方展示其中的说明文字与代码，完整图表输出可在 <a href="https://nbviewer.jupyter.org/github/TurboWay/bigdata_analyse/blob/main/DeathCompany/%E5%80%92%E9%97%AD%E4%BC%81%E4%B8%9A%E6%95%B0%E6%8D%AE%E5%88%86%E6%9E%90.ipynb" target="_blank" rel="noopener">nbviewer</a> 查看。</div><h1 id="1">1、 数据集说明</h1>
+<p>这是一份来自<a href="https://www.kesci.com/mw/dataset/5e023cd12823a10036af49b4/file">和鲸社区</a>的倒闭企业数据集，总计 6,272 条记录，大小为 2.3 M，包含 21 个字段。</p>
+<pre><code>import pandas as pd 
+data = pd.read_csv(&#x27;com.csv&#x27;)
+data.head()</code></pre>
+<h1 id="2">2、数据分析可视化</h1>
+<h2 id="21">2.1 死亡公司的地区分布</h2>
+<pre><code>from pyecharts import options as opts
+from pyecharts.charts import Map
+
+data[&#x27;com_addr&#x27;] = data[&#x27;com_addr&#x27;].apply(lambda x: x.strip())
+s = data.groupby(&#x27;com_addr&#x27;).size()
+
+c = (
+Map()
+    .add(&quot;死亡企业数量&quot;, [*s.items()], &quot;china&quot;)
+    .set_global_opts(
+        title_opts=opts.TitleOpts(title=&quot;地区分布&quot;),
+        visualmap_opts=opts.VisualMapOpts(max_=200),
+    )
+)
+c.render_notebook()</code></pre>
+<h2 id="22-top10">2.2 行业排行TOP10</h2>
+<pre><code>from pyecharts import options as opts
+from pyecharts.charts import Bar
+from pyecharts.faker import Faker
+
+s = data.groupby(&#x27;cat&#x27;).size().sort_values(ascending=False)[:10].to_dict()
+
+c = (
+    Bar()
+    .add_xaxis(list(s.keys()))
+    .add_yaxis(&quot;死亡企业数量&quot;, list(s.values()))
+    .set_global_opts(title_opts=opts.TitleOpts(title=&quot;行业排行TOP10&quot;))
+)
+c.render_notebook()</code></pre>
+<h2 id="23-top20">2.3 细分领域TOP20</h2>
+<pre><code>s = data.groupby(&#x27;se_cat&#x27;).size().sort_values(ascending=False)[:20].sort_values(ascending=True).to_dict()
+
+c = (
+    Bar()
+    .add_xaxis(list(s.keys()))
+    .add_yaxis(&quot;死亡企业数量&quot;, list(s.values()))
+    .reversal_axis()
+    .set_series_opts(label_opts=opts.LabelOpts(position=&quot;right&quot;))
+    .set_global_opts(title_opts=opts.TitleOpts(title=&quot;细分领域TOP20&quot;))
+)
+c.render_notebook()</code></pre>
+<h2 id="24">2.4 年份分布</h2>
+<pre><code>data[&#x27;born_year&#x27;] = data[&#x27;born_data&#x27;].apply(lambda x: x[:4])
+data[&#x27;death_year&#x27;] = data[&#x27;death_data&#x27;].apply(lambda x: x[:4])
+s1 = data.groupby(&#x27;born_year&#x27;).size()
+s2 = data.groupby(&#x27;death_year&#x27;).size()
+s1 = pd.DataFrame({&#x27;year&#x27;: s1.index, &#x27;born&#x27;: s1.values})
+s2 = pd.DataFrame({&#x27;year&#x27;: s2.index, &#x27;death&#x27;: s2.values})
+s = pd.merge(s1,s2, on=&#x27;year&#x27;, suffixes=[&#x27;born&#x27;, &#x27;death&#x27;])
+s = s[s[&#x27;year&#x27;] &gt; &#x27;2008&#x27;]
+
+c = (
+    Bar()
+    .add_xaxis( s[&#x27;year&#x27;].to_list())
+    .add_yaxis(&quot;新生企业数量&quot;, s[&#x27;born&#x27;].to_list())
+    .add_yaxis(&quot;死亡企业数量&quot;, s[&#x27;death&#x27;].to_list())
+    .set_global_opts(title_opts=opts.TitleOpts(title=&quot;年份分布&quot;))
+)
+c.render_notebook()</code></pre>
+<h2 id="25">2.5 企业存活时长</h2>
+<pre><code>def live_year(x):
+    if x &lt; 365:
+        return &#x27;不到1年&#x27;
+    if x &lt; 365 * 2:
+        return &#x27;1-2年&#x27;
+    if x &lt; 365 * 3:
+        return &#x27;2-3年&#x27;
+    if x &lt; 365 * 4:
+        return &#x27;3-4年&#x27;
+    if x &lt; 365 * 5:
+        return &#x27;4-5年&#x27;
+    if x &lt; 365 * 10:
+        return &#x27;5-10年&#x27;
+    return &#x27;10年以上&#x27;
+
+s = data.groupby(data[&#x27;live_days&#x27;].apply(lambda x: live_year(x))).size()
+
+from pyecharts import options as opts
+from pyecharts.charts import Pie
+
+c = (
+    Pie()
+    .add(&quot;&quot;, [*s.items()])
+    .set_global_opts(title_opts=opts.TitleOpts(title=&quot;企业存活时长&quot;))
+    .set_series_opts(label_opts=opts.LabelOpts(formatter=&quot;{b}: {c}&quot;))
+)
+c.render_notebook()</code></pre>
+<h2 id="26">2.6 投资人词云</h2>
+<pre><code>from pyecharts import options as opts
+from pyecharts.charts import WordCloud
+from pyecharts.globals import SymbolType
+
+invest = {}
+for row in data[&#x27;invest_name&#x27;].values:
+    if not pd.isnull(row):
+        for name in row.split(&#x27;&amp;&#x27;):
+            invest[name] = invest.get(name, 0) + 1
+invest = [*invest.items()]
+invest.sort(key=lambda x: x[1], reverse=True)
+c = (
+    WordCloud()
+    .add(&quot;&quot;, invest[:150], word_size_range=[20, 100], shape=SymbolType.DIAMOND)
+    .set_global_opts(title_opts=opts.TitleOpts(title=&quot;投资人词云&quot;))
+)
+c.render_notebook()</code></pre>
+<p>## 2.7 倒闭原因词云</p>
+<pre><code>death_reason = {}
+for row in data[&#x27;death_reason&#x27;].values:
+    if not pd.isnull(row):
+        for name in row.split(&#x27; &#x27;):
+            death_reason[name] = death_reason.get(name, 0) + 1
+c = (
+    WordCloud()
+    .add(&quot;&quot;, [*death_reason.items()], word_size_range=[20, 100], shape=SymbolType.DIAMOND)
+    .set_global_opts(title_opts=opts.TitleOpts(title=&quot;倒闭原因词云&quot;))
+)
+c.render_notebook()</code></pre>
+<h2 id="28-ceo">2.8 ceo描述词云</h2>
+<pre><code>import jieba
+ceo_per_des = {}
+for row in data[&#x27;ceo_per_des&#x27;].values:
+    if not pd.isnull(row):
+        result = jieba.lcut(row)
+        for name in result:
+            if len(name) == 1:
+                break
+            ceo_per_des[name] = ceo_per_des.get(name, 0) + 1
+ceo_per_des = [*ceo_per_des.items()]
+ceo_per_des.sort(key=lambda x: x[1], reverse=True)
+c = (
+    WordCloud()
+    .add(&quot;&quot;, ceo_per_des[:100], word_size_range=[20, 100], shape=SymbolType.DIAMOND)
+    .set_global_opts(title_opts=opts.TitleOpts(title=&quot;ceo描述词云&quot;))
+)
+c.render_notebook()</code></pre><div class="src"><h4>原始文件</h4><ul><li><a href="https://github.com/TurboWay/bigdata_analyse/blob/main/DeathCompany/%E5%80%92%E9%97%AD%E4%BC%81%E4%B8%9A%E6%95%B0%E6%8D%AE%E5%88%86%E6%9E%90.ipynb" target="_blank" rel="noopener">倒闭企业数据分析.ipynb</a></li></ul></div>
+</div></div></main>
+<footer>大数据分析项目集 · 数据源自 TurboWay/bigdata_analyse</footer>
+</body></html>

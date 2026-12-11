@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>7 万条天猫订单数据分析 · 大数据分析项目集</title>
+<link rel="stylesheet" href="assets/style.css"></head><body>
+<header class="top"><div class="wrap"><div class="logo">bigdata<span>_analyse</span></div>
+<nav class="nav"><a href="index.html">项目列表</a><a href="https://github.com/TurboWay/bigdata_analyse" target="_blank" rel="noopener">GitHub 原仓库 ↗</a></nav></div></header>
+<main class="main"><div class="wrap"><div class="panel doc">
+<div class="crumb"><a href="../index.html">项目列表</a> / OrderFromTmall</div>
+<h1>7 万条天猫订单数据分析</h1><div class="note">此项目原文件为 Jupyter Notebook。下方展示其中的说明文字与代码，完整图表输出可在 <a href="https://nbviewer.jupyter.org/github/TurboWay/bigdata_analyse/blob/main/OrderFromTmall/%E7%94%B5%E5%95%86%E8%AE%A2%E5%8D%95%E5%88%86%E6%9E%90.ipynb" target="_blank" rel="noopener">nbviewer</a> 查看。</div><h1 id="_1">前言</h1>
+<p>数据源是来自<a href="https://www.kesci.com/mw/dataset/5ffac64f3441fd001538228b/file">和鲸社区</a>的 3 份互不相关的电商数据集，所以分成 3 部分，每部分只对其中的一个数据集进行分析。</p>
+<h2 id="part-1">part 1</h2>
+<p>tmall_order_report.csv 这个数据集是订单数据，可供挖掘的纬度有订单时间、省份（收货地址），指标则有销售量、销售额、退款金额、退货率、成交率、地区分布、下单时间趋势等。</p>
+<h3 id="1">1、数据理解与处理</h3>
+<pre><code>import pandas as pd
+
+data = pd.read_csv(&#x27;tmall_order_report.csv&#x27;)
+data.head() # 退款金额应该就是客户退货后，返还给客户的退款金额</code></pre>
+<pre><code>data.info()  # 数据集情况 28010 条，6个字段</code></pre>
+<pre><code>data.columns = data.columns.str.strip()  # 列名有空格，需要处理下
+data.columns</code></pre>
+<pre><code>data[data.duplicated()].count()  # 没有完全重复的数据</code></pre>
+<pre><code>data.isnull().sum()   # 付款时间存在空值，表示订单未付款</code></pre>
+<pre><code>data[&#x27;收货地址&#x27;] = data[&#x27;收货地址&#x27;].str.replace(&#x27;自治区|维吾尔|回族|壮族|省&#x27;, &#x27;&#x27;)  # 对省份做个清洗，便于可视化
+data[&#x27;收货地址&#x27;].unique()</code></pre>
+<h3 id="2">2、数据分析可视化</h3>
+<h4 id="21">2.1 整体情况</h4>
+<pre><code>result = {}
+result[&#x27;总订单数&#x27;] = data[&#x27;订单编号&#x27;].count()  
+result[&#x27;已完成订单数&#x27;] = data[&#x27;订单编号&#x27;][data[&#x27;订单付款时间&#x27;].notnull()].count()  
+result[&#x27;未付款订单数&#x27;] = data[&#x27;订单编号&#x27;][data[&#x27;订单付款时间&#x27;].isnull()].count()  
+result[&#x27;退款订单数&#x27;] = data[&#x27;订单编号&#x27;][data[&#x27;退款金额&#x27;] &gt; 0].count()  
+result[&#x27;总订单金额&#x27;] = data[&#x27;总金额&#x27;][data[&#x27;订单付款时间&#x27;].notnull()].sum()  
+result[&#x27;总退款金额&#x27;] = data[&#x27;退款金额&#x27;][data[&#x27;订单付款时间&#x27;].notnull()].sum()  
+result[&#x27;总实际收入金额&#x27;] = data[&#x27;买家实际支付金额&#x27;][data[&#x27;订单付款时间&#x27;].notnull()].sum()</code></pre>
+<pre><code>result</code></pre>
+<pre><code>from pyecharts import options as opts
+from pyecharts.charts import Map, Bar, Line
+from pyecharts.components import Table
+from pyecharts.options import ComponentTitleOpts
+from pyecharts.faker import Faker
+
+table = Table()
+
+headers = [&#x27;总订单数&#x27;, &#x27;总订单金额&#x27;, &#x27;已完成订单数&#x27;, &#x27;总实际收入金额&#x27;, &#x27;退款订单数&#x27;, &#x27;总退款金额&#x27;, &#x27;成交率&#x27;, &#x27;退货率&#x27;]
+rows = [
+    [
+        result[&#x27;总订单数&#x27;], f&quot;{result[&#x27;总订单金额&#x27;]/10000:.2f} 万&quot;, result[&#x27;已完成订单数&#x27;], f&quot;{result[&#x27;总实际收入金额&#x27;]/10000:.2f} 万&quot;,
+        result[&#x27;退款订单数&#x27;], f&quot;{result[&#x27;总退款金额&#x27;]/10000:.2f} 万&quot;, 
+        f&quot;{result[&#x27;已完成订单数&#x27;]/result[&#x27;总订单数&#x27;]:.2%}&quot;,
+        f&quot;{result[&#x27;退款订单数&#x27;]/result[&#x27;已完成订单数&#x27;]:.2%}&quot;,
+    ]
+]
+table.add(headers, rows)
+table.set_global_opts(
+    title_opts=ComponentTitleOpts(title=&#x27;整体情况&#x27;)
+)
+table.render_notebook()</code></pre>
+<h4 id="22">2.2 地区分析</h4>
+<pre><code>result2 = data[data[&#x27;订单付款时间&#x27;].notnull()].groupby(&#x27;收货地址&#x27;).agg({&#x27;订单编号&#x27;:&#x27;count&#x27;})
+result21 = result2.to_dict()[&#x27;订单编号&#x27;]
+c = (
+    Map()
+    .add(&quot;订单量&quot;, [*result21.items()], &quot;china&quot;, is_map_symbol_show=False)
+    .set_series_opts(label_opts=opts.LabelOpts(is_show=True))
+    .set_global_opts(
+        title_opts=opts.TitleOpts(title=&#x27;地区分布&#x27;),
+        visualmap_opts=opts.VisualMapOpts(max_=1000),            
+    )
+)
+c.render_notebook()</code></pre>
+<h4 id="23">2.3 时间分析</h4>
+<pre><code>data[&#x27;订单创建时间&#x27;] = pd.to_datetime(data[&#x27;订单创建时间&#x27;])
+data[&#x27;订单付款时间&#x27;] = pd.to_datetime(data[&#x27;订单付款时间&#x27;])</code></pre>
+<pre><code>result31 = data.groupby(data[&#x27;订单创建时间&#x27;].apply(lambda x: x.strftime(&quot;%Y-%m-%d&quot;))).agg({&#x27;订单编号&#x27;:&#x27;count&#x27;}).to_dict()[&#x27;订单编号&#x27;]
+c = (
+    Line()
+    .add_xaxis(list(result31.keys()))
+    .add_yaxis(&quot;订单量&quot;, list(result31.values()))
+    .set_series_opts(
+        label_opts=opts.LabelOpts(is_show=False),
+        markpoint_opts=opts.MarkPointOpts(
+            data=[
+                opts.MarkPointItem(type_=&quot;max&quot;, name=&quot;最大值&quot;),
+            ]
+        ),
+    )
+    .set_global_opts(title_opts=opts.TitleOpts(title=&quot;每日订单量走势&quot;))
+)
+c.render_notebook()</code></pre>
+<p>从上图来看，2月份上半月由于受新冠疫情影响，订单量比较少，随着复工开展，下半月的订单量增长明显。</p>
+<pre><code>result32 = data.groupby(data[&#x27;订单创建时间&#x27;].apply(lambda x: x.strftime(&quot;%H&quot;))).agg({&#x27;订单编号&#x27;:&#x27;count&#x27;}).to_dict()[&#x27;订单编号&#x27;]
+x = [*result32.keys()]
+y = [*result32.values()]
+c = (
+    Bar()
+    .add_xaxis(x)
+    .add_yaxis(&quot;订单量&quot;, y)
+    .set_global_opts(title_opts=opts.TitleOpts(title=&quot;每小时订单量走势&quot;))
+    .set_series_opts(
+        label_opts=opts.LabelOpts(is_show=False),
+        markpoint_opts=opts.MarkPointOpts(
+            data=[
+                opts.MarkPointItem(type_=&quot;max&quot;, name=&quot;峰值&quot;),
+                opts.MarkPointItem(name=&quot;第二峰值&quot;, coord=[x[15], y[15]], value=y[15]),
+                opts.MarkPointItem(name=&quot;第三峰值&quot;, coord=[x[10], y[10]], value=y[10]),
+            ]
+        ),
+    )
+)
+c.render_notebook()</code></pre>
+<p>从每小时订单量走势来看，一天中有3个高峰期（10点、15点、21点），其中21点-22点之间是一天中订单量最多的时候，这个结果和之前 <a href="https://github.com/TurboWay/bigdata_analyse/blob/main/UserBehaviorFromTaobao_Batch/用户行为数据分析.md">1 亿条淘宝用户行为数据分析</a> 的结果是一致的。对于卖家的指导意义就是，为了提高订单量，高峰期时应该尽量保证客服的回复速度，尤其是晚上21点-22点之间，所以很多做电商的基本都有夜班。</p>
+<pre><code>s = data[&#x27;订单付款时间&#x27;] - data[&#x27;订单创建时间&#x27;]
+s[s.notnull()].apply(lambda x: x.seconds / 60 ).mean()  # 从下单到付款的平均耗时为 7.7 分钟</code></pre>
+<h2 id="part2">part2</h2>
+<p>双十一淘宝美妆数据.csv 这个数据集是美妆店铺的双十一销售数据，可以挖掘的纬度有日期、店铺，指标则有销售量、销售额、评论数等。</p>
+<h3 id="1">1、数据理解与处理</h3>
+<pre><code>import pandas as pd
+data2 = pd.read_csv(&#x27;双十一淘宝美妆数据.csv&#x27;)
+data2.head()</code></pre>
+<pre><code>data2.info()  # 数据集情况 28010 条，6个字段</code></pre>
+<pre><code>data2[data2.duplicated()].count() # 有86条完全重复数据</code></pre>
+<pre><code>data2.drop_duplicates(inplace=True)   # 删除重复数据
+data2.reset_index(drop=True, inplace=True)  # 重建索引
+data2.isnull().sum()  # 查看空值 ，销售数量和评论数有空值</code></pre>
+<pre><code>data2.fillna(0, inplace=True) # 空值填充
+data2[&#x27;update_time&#x27;] = pd.to_datetime(data2[&#x27;update_time&#x27;]).apply(lambda x: x.strftime(&quot;%Y-%m-%d&quot;)) # 日期格式化，便于统计</code></pre>
+<pre><code>data2[data2[&#x27;sale_count&#x27;]&gt;0].sort_values(by=[&#x27;sale_count&#x27;]).head() # 从数据来看，sale_count 是销售量</code></pre>
+<pre><code>data2[&#x27;sale_amount&#x27;] = data2[&#x27;price&#x27;] * data2[&#x27;sale_count&#x27;]  # 增加一列销售额
+data2[data2[&#x27;sale_count&#x27;]&gt;0].sort_values(by=[&#x27;sale_count&#x27;])</code></pre>
+<h3 id="2">2、数据分析与可视化</h3>
+<h4 id="21">2.1 每日整体销售量走势</h4>
+<pre><code>result = data2.groupby(&#x27;update_time&#x27;).agg({&#x27;sale_count&#x27;:&#x27;sum&#x27;}).to_dict()[&#x27;sale_count&#x27;]
+c = (
+    Line()
+    .add_xaxis(list(result.keys()))
+    .add_yaxis(&quot;销售量&quot;, list(result.values()))
+    .set_series_opts(
+        areastyle_opts=opts.AreaStyleOpts(opacity=0.5),
+        label_opts=opts.LabelOpts(is_show=False),
+        markpoint_opts=opts.MarkPointOpts(
+            data=[
+                opts.MarkPointItem(type_=&quot;max&quot;, name=&quot;最大值&quot;),
+                opts.MarkPointItem(type_=&quot;min&quot;, name=&quot;最小值&quot;),
+                opts.MarkPointItem(type_=&quot;average&quot;, name=&quot;平均值&quot;),
+            ]
+        ),
+    )
+    .set_global_opts(title_opts=opts.TitleOpts(title=&quot;每日整体销售量走势&quot;))
+)
+c.render_notebook()</code></pre>
+<h4 id="22">2.2 谁家的化妆品卖的最好</h4>
+<pre><code>dts = list(data2[&#x27;update_time&#x27;].unique())
+dts.reverse()
+dts</code></pre>
+<pre><code>from pyecharts import options as opts
+from pyecharts.charts import Map, Timeline, Bar, Line, Pie
+from pyecharts.components import Table
+from pyecharts.options import ComponentTitleOpts
+
+tl = Timeline()
+tl.add_schema(
+#         is_auto_play=True,
+        is_loop_play=False,
+        play_interval=500,
+    )
+for dt in dts:
+    item = data2[data2[&#x27;update_time&#x27;] &lt;= dt].groupby(&#x27;店名&#x27;).agg({&#x27;sale_count&#x27;: &#x27;sum&#x27;, &#x27;sale_amount&#x27;: &#x27;sum&#x27;}).sort_values(by=&#x27;sale_count&#x27;, ascending=False)[:10].sort_values(by=&#x27;sale_count&#x27;).to_dict()
+    bar = (
+        Bar()
+        .add_xaxis([*item[&#x27;sale_count&#x27;].keys()])
+        .add_yaxis(&quot;销售量&quot;, [round(val/10000,2) for val in item[&#x27;sale_count&#x27;].values()], label_opts=opts.LabelOpts(position=&quot;right&quot;, formatter=&#x27;{@[1]/} 万&#x27;))
+        .add_yaxis(&quot;销售额&quot;, [round(val/10000/10000,2) for val in item[&#x27;sale_amount&#x27;].values()], label_opts=opts.LabelOpts(position=&quot;right&quot;, formatter=&#x27;{@[1]/} 亿元&#x27;))
+        .reversal_axis()
+        .set_global_opts(
+            title_opts=opts.TitleOpts(&quot;累计销售量排行 TOP10&quot;)
+        )
+    )
+    tl.add(bar, dt)
+tl.render_notebook()</code></pre>
+<pre><code>item = data2.groupby(&#x27;店名&#x27;).agg({&#x27;sale_count&#x27;: &#x27;sum&#x27;}).sort_values(by=&#x27;sale_count&#x27;, ascending=False)[:10].to_dict()[&#x27;sale_count&#x27;]
+item = {k: round(v/10000, 2) for k, v in item.items()}
+c = (
+    Pie()
+    .add(&quot;销量&quot;, [*item.items()])
+    .set_series_opts(label_opts=opts.LabelOpts(formatter=&quot;{b}: {c} 万({d}%)&quot;))
+)
+c.render_notebook()</code></pre>
+<h4 id="24">2.4 谁家的化妆品最贵</h4>
+<pre><code>item = data2.groupby(&#x27;店名&#x27;).agg({&#x27;price&#x27;: &#x27;mean&#x27;}).sort_values(by=&#x27;price&#x27;, ascending=False)[:20].sort_values(by=&#x27;price&#x27;).to_dict()
+c = (
+    Bar()
+    .add_xaxis([*item[&#x27;price&#x27;].keys()])
+    .add_yaxis(&quot;销售量&quot;, [round(v, 2) for v in item[&#x27;price&#x27;].values()], label_opts=opts.LabelOpts(position=&quot;right&quot;))
+    .reversal_axis()
+    .set_global_opts(
+        title_opts=opts.TitleOpts(&quot;平均价格排行 TOP20&quot;)
+    )
+)
+c.render_notebook()</code></pre>
+<h2 id="part3">part3</h2>
+<p>日化.xlsx 这个数据集是美妆类商品的订单数据，从数量来看，应该是批发类的订单。包含两个 sheet 页（订单表和商品表），可以挖掘的纬度有日期、地区、商品，指标则有销售量、销售额、增长率等。</p>
+<h3 id="1">1、数据理解与处理</h3>
+<pre><code>import pandas as pd 
+fact_order = pd.read_excel(&#x27;日化.xlsx&#x27;, sheet_name=&#x27;销售订单表&#x27;)
+dim_product = pd.read_excel(&#x27;日化.xlsx&#x27;, sheet_name=&#x27;商品信息表&#x27;)</code></pre>
+<h4 id="11">1.1 商品表数据清洗</h4>
+<pre><code>dim_product.head()</code></pre>
+<pre><code>dim_product.describe()</code></pre>
+<pre><code>dim_product[dim_product.duplicated()].count()  # 没有完全重复的数据</code></pre>
+<pre><code>dim_product[dim_product[&#x27;商品编号&#x27;].duplicated()].count()  # ID 唯一没有重复</code></pre>
+<pre><code>dim_product.isnull().sum()   # 没有空值</code></pre>
+<h4 id="12">1.2 订单表数据清洗</h4>
+<pre><code>fact_order.head()</code></pre>
+<pre><code>fact_order.info()</code></pre>
+<pre><code>fact_order[fact_order.duplicated()].count()  # 没有完全重复的数据</code></pre>
+<pre><code>fact_order.drop_duplicates(inplace=True)   # 删除重复数据
+fact_order.reset_index(drop=True, inplace=True)  # 重建索引
+fact_order.isnull().sum()  # 查看空值，有几条数据缺失</code></pre>
+<pre><code>fact_order.fillna(method=&#x27;bfill&#x27;, inplace=True) # 空值填充
+fact_order.fillna(method=&#x27;ffill&#x27;, inplace=True) # 空值填充
+fact_order.isnull().sum()  # 查看空值，有几条数据缺失</code></pre>
+<pre><code>fact_order[&#x27;订单日期&#x27;] = fact_order[&#x27;订单日期&#x27;].apply(lambda x: pd.to_datetime(x, format=&#x27;%Y#%m#%d&#x27;) if isinstance(x, str) else x)
+fact_order[fact_order[&#x27;订单日期&#x27;] &gt; &#x27;2021-01-01&#x27;] # 有一条脏数据</code></pre>
+<pre><code>fact_order = fact_order[fact_order[&#x27;订单日期&#x27;] &lt; &#x27;2021-01-01&#x27;] # 过滤掉脏数据
+fact_order[&#x27;订单日期&#x27;].max(), fact_order[&#x27;订单日期&#x27;].min()  # 数据区间在 2019-01-01 到 2019-09-30 之间</code></pre>
+<pre><code>fact_order[&#x27;订购数量&#x27;] = fact_order[&#x27;订购数量&#x27;].apply(lambda x: x.strip(&#x27;个&#x27;) if isinstance(x, str) else x).astype(&#x27;int&#x27;)
+fact_order[&#x27;订购单价&#x27;] = fact_order[&#x27;订购单价&#x27;].apply(lambda x: x.strip(&#x27;元&#x27;) if isinstance(x, str) else x).astype(&#x27;float&#x27;)
+fact_order[&#x27;金额&#x27;] = fact_order[&#x27;金额&#x27;].astype(&#x27;float&#x27;)</code></pre>
+<pre><code>fact_order.info()</code></pre>
+<pre><code>fact_order[&#x27;所在省份&#x27;] = fact_order[&#x27;所在省份&#x27;].str.replace(&#x27;自治区|维吾尔|回族|壮族|省|市&#x27;, &#x27;&#x27;)  # 对省份做个清洗，便于可视化
+fact_order[&#x27;所在省份&#x27;].unique()</code></pre>
+<pre><code>fact_order[&#x27;客户编码&#x27;] = fact_order[&#x27;客户编码&#x27;].str.replace(&#x27;编号&#x27;, &#x27;&#x27;)</code></pre>
+<h3 id="2">2、数据分析与可视化</h3>
+<h4 id="21">2.1 每月订购情况</h4>
+<pre><code>from pyecharts import options as opts
+from pyecharts.charts import Map, Bar, Line
+from pyecharts.components import Table
+from pyecharts.options import ComponentTitleOpts
+from pyecharts.faker import Faker
+
+fact_order[&#x27;订单月份&#x27;] = fact_order[&#x27;订单日期&#x27;].apply(lambda x: x.month) 
+item = fact_order.groupby(&#x27;订单月份&#x27;).agg({&#x27;订购数量&#x27;: &#x27;sum&#x27;, &#x27;金额&#x27;: &#x27;sum&#x27;}).to_dict()
+x = [f&#x27;{key} 月&#x27; for key in item[&#x27;订购数量&#x27;].keys()]
+y1 = [round(val/10000, 2) for val in item[&#x27;订购数量&#x27;].values()]
+y2 = [round(val/10000/10000, 2) for val in item[&#x27;金额&#x27;].values()]
+c = (
+    Bar()
+    .add_xaxis(x)
+    .add_yaxis(&quot;订购数量（万件）&quot;, y1, is_selected=False)
+    .add_yaxis(&quot;金额（亿元）&quot;, y2)
+    .set_global_opts(title_opts=opts.TitleOpts(title=&quot;每月订购情况&quot;))
+    .set_series_opts(
+        label_opts=opts.LabelOpts(is_show=True),
+    )
+)
+c.render_notebook()</code></pre>
+<h4 id="22">2.2 哪里的人最爱美</h4>
+<pre><code>item = fact_order.groupby(&#x27;所在地市&#x27;).agg({&#x27;订购数量&#x27;: &#x27;sum&#x27;}).sort_values(by=&#x27;订购数量&#x27;, ascending=False)[:20].sort_values(by=&#x27;订购数量&#x27;).to_dict()[&#x27;订购数量&#x27;]
+
+c = (
+    Bar()
+    .add_xaxis([*item.keys()])
+    .add_yaxis(&quot;订购量&quot;, [round(v/10000, 2) for v in item.values()], label_opts=opts.LabelOpts(position=&quot;right&quot;, formatter=&#x27;{@[1]/} 万&#x27;))
+    .reversal_axis()
+    .set_global_opts(
+        title_opts=opts.TitleOpts(&quot;订购数量排行 TOP20&quot;)
+    )
+)
+c.render_notebook()</code></pre>
+<h4 id="23">2.3 什么类型的美妆需求量最大</h4>
+<pre><code>order = pd.merge(fact_order, dim_product, on=&#x27;商品编号&#x27;,how=&#x27;inner&#x27;)  # 表关联
+order</code></pre>
+<pre><code>order.groupby([&#x27;商品大类&#x27;,&#x27;商品小类&#x27;]).agg({&#x27;订购数量&#x27;: &#x27;sum&#x27;}).sort_values(by=[&#x27;商品大类&#x27;, &#x27;订购数量&#x27;], ascending=[True, False])</code></pre>
+<h4 id="24">2.4 哪些省份的美妆需求量最大</h4>
+<pre><code>item = fact_order.groupby(&#x27;所在省份&#x27;).agg({&#x27;订购数量&#x27;: &#x27;sum&#x27;}).to_dict()[&#x27;订购数量&#x27;]
+c = (
+    Map()
+    .add(&quot;订购数量&quot;, [*item.items()], &quot;china&quot;, is_map_symbol_show=False)
+    .set_series_opts(label_opts=opts.LabelOpts(is_show=True))
+    .set_global_opts(
+        title_opts=opts.TitleOpts(title=&#x27;省份分布&#x27;),
+        visualmap_opts=opts.VisualMapOpts(max_=1000000),            
+    )
+)
+c.render_notebook()</code></pre>
+<h4 id="25-rfm">2.5 通过 RFM 模型挖掘客户价值</h4>
+<p>RFM 模型是衡量客户价值和客户创利能力的重要工具和手段，其中由3个要素构成了数据分析最好的指标，分别是：
+* R-Recency（最近一次购买时间）
+* F-Frequency（消费频率）
+* M-Money（消费金额）</p>
+<p>设定一个计算权重，比如 R-Recency 20%  F-Frequency 30%  M-Money 50% ，最后通过这个权重进行打分，量化客户价值，后续还可以基于分数进一步打标签，用来指导二次营销的策略。</p>
+<pre><code>data_rfm = fact_order.groupby(&#x27;客户编码&#x27;).agg({&#x27;订单日期&#x27;: &#x27;max&#x27;, &#x27;订单编码&#x27;: &#x27;count&#x27;, &#x27;金额&#x27;: &#x27;sum&#x27;})
+data_rfm.columns = [&#x27;最近一次购买时间&#x27;, &#x27;消费频率&#x27;, &#x27;消费金额&#x27;]</code></pre>
+<pre><code>data_rfm[&#x27;R&#x27;] = data_rfm[&#x27;最近一次购买时间&#x27;].rank(pct=True)   # 转化为排名 百分比，便于后续切片
+data_rfm[&#x27;F&#x27;] = data_rfm[&#x27;消费频率&#x27;].rank(pct=True)
+data_rfm[&#x27;M&#x27;] = data_rfm[&#x27;消费金额&#x27;].rank(pct=True)
+data_rfm.sort_values(by=&#x27;R&#x27;, ascending=False)</code></pre>
+<pre><code>data_rfm[&#x27;score&#x27;] = data_rfm[&#x27;R&#x27;] * 20 + data_rfm[&#x27;F&#x27;] * 30 + data_rfm[&#x27;M&#x27;] * 50
+data_rfm[&#x27;score&#x27;] = data_rfm[&#x27;score&#x27;].round(1)
+data_rfm.sort_values(by=&#x27;score&#x27;, ascending=False)</code></pre>
+<p>根据这个分数结果，我们可以对客户打上一些标签，比如大于 80 分的，标志为优质客户，在资源有限的情况下，可以优先服务好优质客户。</p><div class="src"><h4>原始文件</h4><ul><li><a href="https://github.com/TurboWay/bigdata_analyse/blob/main/OrderFromTmall/%E7%94%B5%E5%95%86%E8%AE%A2%E5%8D%95%E5%88%86%E6%9E%90.ipynb" target="_blank" rel="noopener">电商订单分析.ipynb</a></li></ul></div>
+</div></div></main>
+<footer>大数据分析项目集 · 数据源自 TurboWay/bigdata_analyse</footer>
+</body></html>

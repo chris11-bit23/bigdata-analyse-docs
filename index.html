@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>项目列表 · 大数据分析项目集</title>
+<link rel="stylesheet" href="assets/style.css"></head><body>
+<header class="top"><div class="wrap"><div class="logo">bigdata<span>_analyse</span></div>
+<nav class="nav"><a href="index.html">项目列表</a><a href="https://github.com/TurboWay/bigdata_analyse" target="_blank" rel="noopener">GitHub 原仓库 ↗</a></nav></div></header>
+
+<section class="hero"><div class="wrap">
+<h1>大数据分析项目集</h1>
+<p>从离线批处理到实时流计算，涵盖 Hive、Flink、Kafka、pandas、MySQL、ECharts 等技术栈的九个真实数据分析实战项目。</p>
+<div class="actions"><a class="btn primary" href="#projects">浏览项目 ↓</a><a class="btn ghost" href="https://github.com/TurboWay/bigdata_analyse" target="_blank" rel="noopener">查看原始仓库 ↗</a></div>
+<div class="stats"><div><b>9</b><small>分析项目</small></div><div><b>7</b><small>技术栈方向</small></div><div><b>3</b><small>Notebook</small></div></div>
+</div></section>
+<main class="main"><div class="wrap"><div class="panel">
+<h2 id="projects">项目列表</h2><p class="sub">按处理方式筛选，点击进入完整分析文档与源码。</p>
+<div class="filters"><button class="chip active" data-filter="all">全部 9</button><button class="chip" data-filter="离线处理">离线处理</button><button class="chip" data-filter="实时处理">实时处理</button></div>
+<div class="grid"><article class="card" data-mode="离线处理">
+<div class="badges"><span class="badge ">离线处理</span></div>
+<h3><a href="docs/taobao-batch.html">1 亿条淘宝用户行为数据分析</a></h3>
+<div class="tech">清洗 hive  + 分析 hive + 可视化 echarts</div>
+<div class="foot"><a href="docs/taobao-batch.html">阅读文档 →</a><a href="https://github.com/TurboWay/bigdata_analyse/blob/main/UserBehaviorFromTaobao_Batch" target="_blank" rel="noopener">源码 ↗</a></div>
+</article><article class="card" data-mode="实时处理">
+<div class="badges"><span class="badge live">实时处理</span></div>
+<h3><a href="docs/taobao-stream.html">1000 万条淘宝用户行为数据实时分析</a></h3>
+<div class="tech">数据源 kafka  + 实时分析 flink + 可视化（es + kibana）</div>
+<div class="foot"><a href="docs/taobao-stream.html">阅读文档 →</a><a href="https://github.com/TurboWay/bigdata_analyse/blob/main/UserBehaviorFromTaobao_Stream" target="_blank" rel="noopener">源码 ↗</a></div>
+</article><article class="card" data-mode="离线处理">
+<div class="badges"><span class="badge ">离线处理</span></div>
+<h3><a href="docs/age-of-barbarians.html">300 万条《野蛮时代》的玩家数据分析</a></h3>
+<div class="tech">清洗 pandas  + 分析 mysql + 可视化 pyecharts</div>
+<div class="foot"><a href="docs/age-of-barbarians.html">阅读文档 →</a><a href="https://github.com/TurboWay/bigdata_analyse/blob/main/AgeOfBarbarians" target="_blank" rel="noopener">源码 ↗</a></div>
+</article><article class="card" data-mode="离线处理">
+<div class="badges"><span class="badge ">离线处理</span></div>
+<h3><a href="docs/szt-card.html">130 万条深圳通刷卡数据分析</a></h3>
+<div class="tech">清洗 pandas  + 分析 impala + 可视化 dbeaver</div>
+<div class="foot"><a href="docs/szt-card.html">阅读文档 →</a><a href="https://github.com/TurboWay/bigdata_analyse/blob/main/SZTcard" target="_blank" rel="noopener">源码 ↗</a></div>
+</article><article class="card" data-mode="离线处理">
+<div class="badges"><span class="badge ">离线处理</span></div>
+<h3><a href="docs/amoy-job.html">10 万条厦门招聘数据分析</a></h3>
+<div class="tech">清洗 pandas  + 分析 hive + 可视化 ( hue + pyecharts ) + 预测 sklearn</div>
+<div class="foot"><a href="docs/amoy-job.html">阅读文档 →</a><a href="https://github.com/TurboWay/bigdata_analyse/blob/main/AmoyJob" target="_blank" rel="noopener">源码 ↗</a></div>
+</article><article class="card" data-mode="离线处理">
+<div class="badges"><span class="badge ">离线处理</span></div>
+<h3><a href="docs/rent-danke.html">7000 条租房数据分析</a></h3>
+<div class="tech">清洗 pandas  + 分析 sqlite + 可视化 matplotlib</div>
+<div class="foot"><a href="docs/rent-danke.html">阅读文档 →</a><a href="https://github.com/TurboWay/bigdata_analyse/blob/main/RentFromDanke" target="_blank" rel="noopener">源码 ↗</a></div>
+</article><article class="card" data-mode="离线处理">
+<div class="badges"><span class="badge ">离线处理</span></div>
+<h3><a href="docs/death-company.html">6000 条倒闭企业数据分析</a></h3>
+<div class="tech">清洗 pandas  + 分析 pandas + 可视化 (jupyter notebook + pyecharts)</div>
+<div class="foot"><a href="docs/death-company.html">阅读文档 →</a><a href="https://github.com/TurboWay/bigdata_analyse/blob/main/DeathCompany" target="_blank" rel="noopener">源码 ↗</a></div>
+</article><article class="card" data-mode="离线处理">
+<div class="badges"><span class="badge ">离线处理</span></div>
+<h3><a href="docs/covid-19.html">COVID-19 疫情数据分析</a></h3>
+<div class="tech">清洗 pandas  + 分析 pandas + 可视化 (jupyter notebook + pyecharts)</div>
+<div class="foot"><a href="docs/covid-19.html">阅读文档 →</a><a href="https://github.com/TurboWay/bigdata_analyse/blob/main/COVID-19" target="_blank" rel="noopener">源码 ↗</a></div>
+</article><article class="card" data-mode="离线处理">
+<div class="badges"><span class="badge ">离线处理</span></div>
+<h3><a href="docs/tmall-order.html">7 万条天猫订单数据分析</a></h3>
+<div class="tech">清洗 pandas  + 分析 pandas + 可视化 (jupyter notebook + pyecharts)</div>
+<div class="foot"><a href="docs/tmall-order.html">阅读文档 →</a><a href="https://github.com/TurboWay/bigdata_analyse/blob/main/OrderFromTmall" target="_blank" rel="noopener">源码 ↗</a></div>
+</article></div>
+</div>
+<div class="panel" style="margin-top:22px"><h2>关于本项目</h2><p>该 repo 是本人实践过的数据分析项目集合，每个项目都会包含一个友好的说明文档，用来阐述和展示整个开发流程，同时也会提供相关的数据集，以供下载练习。</p>
+<h2 id="wish">wish</h2>
+<p>采用不同的技术栈，通过对不同行业的数据集进行分析，期望达到以下目的：</p>
+<ul>
+<li>了解不同领域的业务分析指标 </li>
+<li>深化数据处理、数据分析、数据可视化能力</li>
+<li>增加大数据批处理、流处理的实践经验</li>
+<li>增加数据挖掘的实践经验</li>
+</ul>
+<h2 id="tip">tip</h2>
+<ul>
+<li>项目主要使用的编程语言是 python、sql、hql</li>
+<li>.ipynb 可以用 jupyter notebook 打开，如何安装, 可以参考 <a href="http://blog.turboway.top/article/jupyter/">jupyter notebook</a><blockquote>
+<p>jupyter notebook 是一种网页交互形式的 python 编辑器，直接通过 pip 安装，也支持 markdown，很适合用来做数据分析可视化以及写文章、写示例代码等。</p>
+</blockquote>
+</li>
+</ul>
+<h2 id="list">list</h2></div>
+</div></main>
+<script>
+document.querySelectorAll('.chip').forEach(function(c){c.onclick=function(){
+document.querySelectorAll('.chip').forEach(function(x){x.classList.remove('active')});c.classList.add('active');
+var f=c.dataset.filter;document.querySelectorAll('.card').forEach(function(card){
+card.style.display=(f==='all'||card.dataset.mode.indexOf(f)>=0)?'flex':'none'})}});
+</script>
+<footer>大数据分析项目集 · 数据源自 TurboWay/bigdata_analyse</footer>
+</body></html>

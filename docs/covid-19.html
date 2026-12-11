@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>COVID-19 疫情数据分析 · 大数据分析项目集</title>
+<link rel="stylesheet" href="assets/style.css"></head><body>
+<header class="top"><div class="wrap"><div class="logo">bigdata<span>_analyse</span></div>
+<nav class="nav"><a href="index.html">项目列表</a><a href="https://github.com/TurboWay/bigdata_analyse" target="_blank" rel="noopener">GitHub 原仓库 ↗</a></nav></div></header>
+<main class="main"><div class="wrap"><div class="panel doc">
+<div class="crumb"><a href="../index.html">项目列表</a> / COVID-19</div>
+<h1>COVID-19 疫情数据分析</h1><div class="note">此项目原文件为 Jupyter Notebook。下方展示其中的说明文字与代码，完整图表输出可在 <a href="https://nbviewer.jupyter.org/github/TurboWay/bigdata_analyse/blob/main/COVID-19/%E6%96%B0%E5%86%A0%E7%96%AB%E6%83%85%E6%95%B0%E6%8D%AE%E5%88%86%E6%9E%90.ipynb" target="_blank" rel="noopener">nbviewer</a> 查看。</div><h1 id="1">1、数据集说明</h1>
+<p>这是一份来自 Johns Hopkins University 在github 开源的全球新冠肺炎 <a href="https://github.com/CSSEGISandData/COVID-19/tree/master/csse_covid_19_data/csse_covid_19_time_series">COVID-19</a> 数据集，每日时间序列汇总，包括确诊、死亡和治愈。所有数据来自每日病例报告。数据持续更新中。</p>
+<blockquote>
+<p>由于数据集中没有美国的治愈数据，所以在统计全球的现有确诊人员和治愈率的时候会有很大误差，代码里面先不做这个处理，期待数据集的完善。</p>
+</blockquote>
+<h1 id="2">2、数据清洗</h1>
+<pre><code>import pandas as pd 
+confirmed_data = pd.read_csv(&#x27;time_series_covid19_confirmed_global.csv&#x27;)
+deaths_data = pd.read_csv(&#x27;time_series_covid19_deaths_global.csv&#x27;)
+recovered_data = pd.read_csv(&#x27;time_series_covid19_recovered_global.csv&#x27;)</code></pre>
+<pre><code># 美国的名称格式化
+confirmed_data[&#x27;Country/Region&#x27;]=confirmed_data[&#x27;Country/Region&#x27;].apply(lambda x: &#x27;United States&#x27; if x == &#x27;US&#x27; else x)
+deaths_data[&#x27;Country/Region&#x27;]=deaths_data[&#x27;Country/Region&#x27;].apply(lambda x: &#x27;United States&#x27; if x == &#x27;US&#x27; else x)
+recovered_data[&#x27;Country/Region&#x27;]=recovered_data[&#x27;Country/Region&#x27;].apply(lambda x: &#x27;United States&#x27; if x == &#x27;US&#x27; else x)
+
+# 将台湾的数据归到中国
+idx = confirmed_data[confirmed_data[&#x27;Country/Region&#x27;] == &#x27;Taiwan*&#x27;].index[0]
+confirmed_data.loc[idx, &#x27;Province/State&#x27;] = &#x27;Taiwan&#x27;
+confirmed_data.loc[idx, &#x27;Country/Region&#x27;] = &#x27;China&#x27;
+
+idx = deaths_data[deaths_data[&#x27;Country/Region&#x27;] == &#x27;Taiwan*&#x27;].index[0]
+deaths_data.loc[idx, &#x27;Province/State&#x27;] = &#x27;Taiwan&#x27;
+deaths_data.loc[idx, &#x27;Country/Region&#x27;] = &#x27;China&#x27;
+
+idx = recovered_data[recovered_data[&#x27;Country/Region&#x27;] == &#x27;Taiwan*&#x27;].index[0]
+recovered_data.loc[idx, &#x27;Province/State&#x27;] = &#x27;Taiwan&#x27;
+recovered_data.loc[idx, &#x27;Country/Region&#x27;] = &#x27;China&#x27;</code></pre>
+<pre><code># 增加 Country/Region 和 Province/State 的中文冗余列 Country/Region_zh 、Province/State_zh
+country_map = {
+    &#x27;Singapore Rep.&#x27;: &#x27;新加坡&#x27;, &#x27;Dominican Rep.&#x27;: &#x27;多米尼加&#x27;, &#x27;Palestine&#x27;: &#x27;巴勒斯坦&#x27;, &#x27;Bahamas&#x27;: &#x27;巴哈马&#x27;, &#x27;Timor-Leste&#x27;: &#x27;东帝汶&#x27;,
+    &#x27;Afghanistan&#x27;: &#x27;阿富汗&#x27;, &#x27;Guinea-Bissau&#x27;: &#x27;几内亚比绍&#x27;, &quot;Côte d&#x27;Ivoire&quot;: &#x27;科特迪瓦&#x27;, &#x27;Siachen Glacier&#x27;: &#x27;锡亚琴冰川&#x27;,
+    &quot;Br. Indian Ocean Ter.&quot;: &#x27;英属印度洋领土&#x27;, &#x27;Angola&#x27;: &#x27;安哥拉&#x27;, &#x27;Albania&#x27;: &#x27;阿尔巴尼亚&#x27;, &#x27;United Arab Emirates&#x27;: &#x27;阿联酋&#x27;,
+    &#x27;Argentina&#x27;: &#x27;阿根廷&#x27;, &#x27;Armenia&#x27;: &#x27;亚美尼亚&#x27;, &#x27;French Southern and Antarctic Lands&#x27;: &#x27;法属南半球和南极领地&#x27;, &#x27;Australia&#x27;: &#x27;澳大利亚&#x27;,
+    &#x27;Austria&#x27;: &#x27;奥地利&#x27;, &#x27;Azerbaijan&#x27;: &#x27;阿塞拜疆&#x27;, &#x27;Burundi&#x27;: &#x27;布隆迪&#x27;, &#x27;Belgium&#x27;: &#x27;比利时&#x27;, &#x27;Benin&#x27;: &#x27;贝宁&#x27;, &#x27;Burkina Faso&#x27;: &#x27;布基纳法索&#x27;,
+    &#x27;Bangladesh&#x27;: &#x27;孟加拉国&#x27;, &#x27;Bulgaria&#x27;: &#x27;保加利亚&#x27;, &#x27;The Bahamas&#x27;: &#x27;巴哈马&#x27;, &#x27;Bosnia and Herz.&#x27;: &#x27;波斯尼亚和黑塞哥维那&#x27;, &#x27;Belarus&#x27;: &#x27;白俄罗斯&#x27;,
+    &#x27;Belize&#x27;: &#x27;伯利兹&#x27;, &#x27;Bermuda&#x27;: &#x27;百慕大&#x27;, &#x27;Bolivia&#x27;: &#x27;玻利维亚&#x27;, &#x27;Brazil&#x27;: &#x27;巴西&#x27;, &#x27;Brunei&#x27;: &#x27;文莱&#x27;, &#x27;Bhutan&#x27;: &#x27;不丹&#x27;,
+    &#x27;Botswana&#x27;: &#x27;博茨瓦纳&#x27;, &#x27;Central African Rep.&#x27;: &#x27;中非&#x27;, &#x27;Canada&#x27;: &#x27;加拿大&#x27;, &#x27;Switzerland&#x27;: &#x27;瑞士&#x27;, &#x27;Chile&#x27;: &#x27;智利&#x27;,
+    &#x27;China&#x27;: &#x27;中国&#x27;, &#x27;Ivory Coast&#x27;: &#x27;象牙海岸&#x27;, &#x27;Cameroon&#x27;: &#x27;喀麦隆&#x27;, &#x27;Dem. Rep. Congo&#x27;: &#x27;刚果民主共和国&#x27;, &#x27;Congo&#x27;: &#x27;刚果&#x27;,
+    &#x27;Colombia&#x27;: &#x27;哥伦比亚&#x27;, &#x27;Costa Rica&#x27;: &#x27;哥斯达黎加&#x27;, &#x27;Cuba&#x27;: &#x27;古巴&#x27;, &#x27;N. Cyprus&#x27;: &#x27;北塞浦路斯&#x27;, &#x27;Cyprus&#x27;: &#x27;塞浦路斯&#x27;, &#x27;Czech Rep.&#x27;: &#x27;捷克&#x27;,
+    &#x27;Germany&#x27;: &#x27;德国&#x27;, &#x27;Djibouti&#x27;: &#x27;吉布提&#x27;, &#x27;Denmark&#x27;: &#x27;丹麦&#x27;, &#x27;Algeria&#x27;: &#x27;阿尔及利亚&#x27;, &#x27;Ecuador&#x27;: &#x27;厄瓜多尔&#x27;, &#x27;Egypt&#x27;: &#x27;埃及&#x27;,
+    &#x27;Eritrea&#x27;: &#x27;厄立特里亚&#x27;, &#x27;Spain&#x27;: &#x27;西班牙&#x27;, &#x27;Estonia&#x27;: &#x27;爱沙尼亚&#x27;, &#x27;Ethiopia&#x27;: &#x27;埃塞俄比亚&#x27;, &#x27;Finland&#x27;: &#x27;芬兰&#x27;, &#x27;Fiji&#x27;: &#x27;斐&#x27;,
+    &#x27;Falkland Islands&#x27;: &#x27;福克兰群岛&#x27;, &#x27;France&#x27;: &#x27;法国&#x27;, &#x27;Gabon&#x27;: &#x27;加蓬&#x27;, &#x27;United Kingdom&#x27;: &#x27;英国&#x27;, &#x27;Georgia&#x27;: &#x27;格鲁吉亚&#x27;,
+    &#x27;Ghana&#x27;: &#x27;加纳&#x27;, &#x27;Guinea&#x27;: &#x27;几内亚&#x27;, &#x27;Gambia&#x27;: &#x27;冈比亚&#x27;, &#x27;Guinea Bissau&#x27;: &#x27;几内亚比绍&#x27;, &#x27;Eq. Guinea&#x27;: &#x27;赤道几内亚&#x27;, &#x27;Greece&#x27;: &#x27;希腊&#x27;,
+    &#x27;Greenland&#x27;: &#x27;格陵兰&#x27;, &#x27;Guatemala&#x27;: &#x27;危地马拉&#x27;, &#x27;French Guiana&#x27;: &#x27;法属圭亚那&#x27;, &#x27;Guyana&#x27;: &#x27;圭亚那&#x27;, &#x27;Honduras&#x27;: &#x27;洪都拉斯&#x27;,
+    &#x27;Croatia&#x27;: &#x27;克罗地亚&#x27;, &#x27;Haiti&#x27;: &#x27;海地&#x27;, &#x27;Hungary&#x27;: &#x27;匈牙利&#x27;, &#x27;Indonesia&#x27;: &#x27;印度尼西亚&#x27;, &#x27;India&#x27;: &#x27;印度&#x27;, &#x27;Ireland&#x27;: &#x27;爱尔兰&#x27;,
+    &#x27;Iran&#x27;: &#x27;伊朗&#x27;, &#x27;Iraq&#x27;: &#x27;伊拉克&#x27;, &#x27;Iceland&#x27;: &#x27;冰岛&#x27;, &#x27;Israel&#x27;: &#x27;以色列&#x27;, &#x27;Italy&#x27;: &#x27;意大利&#x27;, &#x27;Jamaica&#x27;: &#x27;牙买加&#x27;, &#x27;Jordan&#x27;: &#x27;约旦&#x27;,
+    &#x27;Japan&#x27;: &#x27;日本&#x27;, &#x27;Kazakhstan&#x27;: &#x27;哈萨克斯坦&#x27;, &#x27;Kenya&#x27;: &#x27;肯尼亚&#x27;, &#x27;Kyrgyzstan&#x27;: &#x27;吉尔吉斯斯坦&#x27;, &#x27;Cambodia&#x27;: &#x27;柬埔寨&#x27;, &#x27;Korea&#x27;: &#x27;韩国&#x27;,
+    &#x27;Kosovo&#x27;: &#x27;科索沃&#x27;, &#x27;Kuwait&#x27;: &#x27;科威特&#x27;, &#x27;Lao PDR&#x27;: &#x27;老挝&#x27;, &#x27;Lebanon&#x27;: &#x27;黎巴嫩&#x27;, &#x27;Liberia&#x27;: &#x27;利比里亚&#x27;, &#x27;Libya&#x27;: &#x27;利比亚&#x27;,
+    &#x27;Sri Lanka&#x27;: &#x27;斯里兰卡&#x27;, &#x27;Lesotho&#x27;: &#x27;莱索托&#x27;, &#x27;Lithuania&#x27;: &#x27;立陶宛&#x27;, &#x27;Luxembourg&#x27;: &#x27;卢森堡&#x27;, &#x27;Latvia&#x27;: &#x27;拉脱维亚&#x27;, &#x27;Morocco&#x27;: &#x27;摩洛哥&#x27;,
+    &#x27;Moldova&#x27;: &#x27;摩尔多瓦&#x27;, &#x27;Madagascar&#x27;: &#x27;马达加斯加&#x27;, &#x27;Mexico&#x27;: &#x27;墨西哥&#x27;, &#x27;Macedonia&#x27;: &#x27;马其顿&#x27;, &#x27;Mali&#x27;: &#x27;马里&#x27;, &#x27;Myanmar&#x27;: &#x27;缅甸&#x27;,
+    &#x27;Montenegro&#x27;: &#x27;黑山&#x27;, &#x27;Mongolia&#x27;: &#x27;蒙古&#x27;, &#x27;Mozambique&#x27;: &#x27;莫桑比克&#x27;, &#x27;Mauritania&#x27;: &#x27;毛里塔尼亚&#x27;, &#x27;Malawi&#x27;: &#x27;马拉维&#x27;,
+    &#x27;Malaysia&#x27;: &#x27;马来西亚&#x27;, &#x27;Namibia&#x27;: &#x27;纳米比亚&#x27;, &#x27;New Caledonia&#x27;: &#x27;新喀里多尼亚&#x27;, &#x27;Niger&#x27;: &#x27;尼日尔&#x27;, &#x27;Nigeria&#x27;: &#x27;尼日利亚&#x27;,
+    &#x27;Nicaragua&#x27;: &#x27;尼加拉瓜&#x27;, &#x27;Netherlands&#x27;: &#x27;荷兰&#x27;, &#x27;Norway&#x27;: &#x27;挪威&#x27;, &#x27;Nepal&#x27;: &#x27;尼泊尔&#x27;, &#x27;New Zealand&#x27;: &#x27;新西兰&#x27;, &#x27;Oman&#x27;: &#x27;阿曼&#x27;,
+    &#x27;Pakistan&#x27;: &#x27;巴基斯坦&#x27;, &#x27;Panama&#x27;: &#x27;巴拿马&#x27;, &#x27;Peru&#x27;: &#x27;秘鲁&#x27;, &#x27;Philippines&#x27;: &#x27;菲律宾&#x27;, &#x27;Papua New Guinea&#x27;: &#x27;巴布亚新几内亚&#x27;,
+    &#x27;Poland&#x27;: &#x27;波兰&#x27;, &#x27;Puerto Rico&#x27;: &#x27;波多黎各&#x27;, &#x27;Dem. Rep. Korea&#x27;: &#x27;朝鲜&#x27;, &#x27;Portugal&#x27;: &#x27;葡萄牙&#x27;, &#x27;Paraguay&#x27;: &#x27;巴拉圭&#x27;,
+    &#x27;Qatar&#x27;: &#x27;卡塔尔&#x27;, &#x27;Romania&#x27;: &#x27;罗马尼亚&#x27;, &#x27;Russia&#x27;: &#x27;俄罗斯&#x27;, &#x27;Rwanda&#x27;: &#x27;卢旺达&#x27;, &#x27;W. Sahara&#x27;: &#x27;西撒哈拉&#x27;, &#x27;Saudi Arabia&#x27;: &#x27;沙特阿拉伯&#x27;,
+    &#x27;Sudan&#x27;: &#x27;苏丹&#x27;, &#x27;S. Sudan&#x27;: &#x27;南苏丹&#x27;, &#x27;Senegal&#x27;: &#x27;塞内加尔&#x27;, &#x27;Solomon Is.&#x27;: &#x27;所罗门群岛&#x27;, &#x27;Sierra Leone&#x27;: &#x27;塞拉利昂&#x27;,
+    &#x27;El Salvador&#x27;: &#x27;萨尔瓦多&#x27;, &#x27;Somaliland&#x27;: &#x27;索马里兰&#x27;, &#x27;Somalia&#x27;: &#x27;索马里&#x27;, &#x27;Serbia&#x27;: &#x27;塞尔维亚&#x27;, &#x27;Suriname&#x27;: &#x27;苏里南&#x27;,
+    &#x27;Slovakia&#x27;: &#x27;斯洛伐克&#x27;, &#x27;Slovenia&#x27;: &#x27;斯洛文尼亚&#x27;, &#x27;Sweden&#x27;: &#x27;瑞典&#x27;, &#x27;Swaziland&#x27;: &#x27;斯威士兰&#x27;, &#x27;Syria&#x27;: &#x27;叙利亚&#x27;, &#x27;Chad&#x27;: &#x27;乍得&#x27;,
+    &#x27;Togo&#x27;: &#x27;多哥&#x27;, &#x27;Thailand&#x27;: &#x27;泰国&#x27;, &#x27;Tajikistan&#x27;: &#x27;塔吉克斯坦&#x27;, &#x27;Turkmenistan&#x27;: &#x27;土库曼斯坦&#x27;, &#x27;East Timor&#x27;: &#x27;东帝汶&#x27;,
+    &#x27;Trinidad and Tobago&#x27;: &#x27;特里尼达和多巴哥&#x27;, &#x27;Tunisia&#x27;: &#x27;突尼斯&#x27;, &#x27;Turkey&#x27;: &#x27;土耳其&#x27;, &#x27;Tanzania&#x27;: &#x27;坦桑尼亚&#x27;, &#x27;Uganda&#x27;: &#x27;乌干达&#x27;,
+    &#x27;Ukraine&#x27;: &#x27;乌克兰&#x27;, &#x27;Uruguay&#x27;: &#x27;乌拉圭&#x27;, &#x27;United States&#x27;: &#x27;美国&#x27;, &#x27;Uzbekistan&#x27;: &#x27;乌兹别克斯坦&#x27;, &#x27;Venezuela&#x27;: &#x27;委内瑞拉&#x27;,
+    &#x27;Vietnam&#x27;: &#x27;越南&#x27;, &#x27;Vanuatu&#x27;: &#x27;瓦努阿图&#x27;, &#x27;West Bank&#x27;: &#x27;西岸&#x27;, &#x27;Yemen&#x27;: &#x27;也门&#x27;, &#x27;South Africa&#x27;: &#x27;南非&#x27;, &#x27;Zambia&#x27;: &#x27;赞比亚&#x27;,
+    &#x27;Zimbabwe&#x27;: &#x27;津巴布韦&#x27;, &#x27;Comoros&#x27;: &#x27;科摩罗&#x27;
+}
+
+province_map = {
+    &#x27;Anhui&#x27;: &#x27;安徽&#x27;, &#x27;Beijing&#x27;: &#x27;北京&#x27;, &#x27;Chongqing&#x27;: &#x27;重庆&#x27;, &#x27;Fujian&#x27;: &#x27;新疆&#x27;, &#x27;Gansu&#x27;: &#x27;甘肃&#x27;, &#x27;Guangdong&#x27;: &#x27;广东&#x27;,
+    &#x27;Guangxi&#x27;: &#x27;广西&#x27;, &#x27;Guizhou&#x27;: &#x27;贵州&#x27;, &#x27;Hainan&#x27;: &#x27;海南&#x27;, &#x27;Hebei&#x27;: &#x27;河北&#x27;, &#x27;Heilongjiang&#x27;: &#x27;黑龙江&#x27;, &#x27;Henan&#x27;: &#x27;河南&#x27;,
+    &#x27;Hong Kong&#x27;: &#x27;香港&#x27;, &#x27;Hubei&#x27;: &#x27;湖北&#x27;, &#x27;Hunan&#x27;: &#x27;湖南&#x27;, &#x27;Inner Mongolia&#x27;: &#x27;内蒙古&#x27;, &#x27;Jiangsu&#x27;: &#x27;江苏&#x27;,
+    &#x27;Jiangxi&#x27;: &#x27;江西&#x27;, &#x27;Jilin&#x27;: &#x27;吉林&#x27;, &#x27;Liaoning&#x27;: &#x27;辽宁&#x27;, &#x27;Macau&#x27;: &#x27;澳门&#x27;, &#x27;Ningxia&#x27;: &#x27;宁夏&#x27;, &#x27;Qinghai&#x27;: &#x27;青海&#x27;,
+    &#x27;Shaanxi&#x27;: &#x27;陕西&#x27;, &#x27;Shandong&#x27;: &#x27;山东&#x27;, &#x27;Shanghai&#x27;: &#x27;上海&#x27;, &#x27;Shanxi&#x27;: &#x27;山西&#x27;, &#x27;Sichuan&#x27;: &#x27;四川&#x27;, &#x27;Tianjin&#x27;: &#x27;天津&#x27;,
+    &#x27;Tibet&#x27;: &#x27;西藏&#x27;, &#x27;Xinjiang&#x27;: &#x27;新疆&#x27;, &#x27;Yunnan&#x27;: &#x27;云南&#x27;, &#x27;Zhejiang&#x27;: &#x27;浙江&#x27;, &#x27;Fujian&#x27;:&#x27;福建&#x27;, &#x27;Taiwan&#x27;: &#x27;台湾&#x27;
+}
+
+confirmed_data[&#x27;Country/Region_zh&#x27;] = confirmed_data[&#x27;Country/Region&#x27;].apply(lambda x: country_map.get(x, x))
+deaths_data[&#x27;Country/Region_zh&#x27;] = deaths_data[&#x27;Country/Region&#x27;].apply(lambda x: country_map.get(x, x))
+recovered_data[&#x27;Country/Region_zh&#x27;] = recovered_data[&#x27;Country/Region&#x27;].apply(lambda x: country_map.get(x, x))
+
+confirmed_data[&#x27;Province/State_zh&#x27;] = confirmed_data[&#x27;Province/State&#x27;].apply(lambda x: province_map.get(x, x))
+deaths_data[&#x27;Province/State_zh&#x27;] = deaths_data[&#x27;Province/State&#x27;].apply(lambda x: province_map.get(x, x))
+recovered_data[&#x27;Province/State_zh&#x27;] = recovered_data[&#x27;Province/State&#x27;].apply(lambda x: province_map.get(x, x))
+
+# 调整字段顺序
+confirmed_data = confirmed_data[[&#x27;Province/State_zh&#x27;, &#x27;Country/Region_zh&#x27;] + confirmed_data.columns[:-2].to_list()]
+deaths_data = deaths_data[[&#x27;Province/State_zh&#x27;, &#x27;Country/Region_zh&#x27;] + deaths_data.columns[:-2].to_list()]
+recovered_data = recovered_data[[&#x27;Province/State_zh&#x27;, &#x27;Country/Region_zh&#x27;] + recovered_data.columns[:-2].to_list()]</code></pre>
+<h1 id="3">3、数据分析可视化</h1>
+<h2 id="31">3.1 全球新冠疫情情况</h2>
+<h3 id="311">3.1.1 全球疫情现状</h3>
+<pre><code>from pyecharts import options as opts
+from pyecharts.charts import Map, Timeline, Bar, Line
+from pyecharts.components import Table
+from pyecharts.options import ComponentTitleOpts
+
+lastdate = confirmed_data.columns[-1]
+confirmed_total = confirmed_data[lastdate].sum()
+deaths_total = deaths_data[lastdate].sum()
+recovered_total = recovered_data[lastdate].sum()
+deaths_rate = deaths_total / confirmed_total
+recovered_rate = recovered_total / confirmed_total
+
+table = Table()
+
+headers = [&#x27;确诊人数&#x27;, &#x27;死亡人数&#x27;, &#x27;治愈人数&#x27;, &#x27;死亡率&#x27;, &#x27;治愈率&#x27;]
+rows = [
+    [confirmed_total, deaths_total, recovered_total, f&#x27;{deaths_rate:.2%}&#x27;, f&#x27;{recovered_rate:.2%}&#x27;],    
+]
+table.add(headers, rows)
+table.set_global_opts(
+    title_opts=ComponentTitleOpts(title=f&#x27;({lastdate})全球疫情情况&#x27;, subtitle=&#x27;由于数据集没有美国的治愈数据，所以治愈人数和治愈率都远低于实际，等待数据集完善&#x27;)
+)
+table.render_notebook()</code></pre>
+<pre><code>confirmed = confirmed_data.groupby(&#x27;Country/Region&#x27;).agg({lastdate: &#x27;sum&#x27;}).to_dict()[lastdate]
+deaths = deaths_data.groupby(&#x27;Country/Region&#x27;).agg({lastdate: &#x27;sum&#x27;}).to_dict()[lastdate]
+recovered = recovered_data.groupby(&#x27;Country/Region&#x27;).agg({lastdate: &#x27;sum&#x27;}).to_dict()[lastdate]
+exists_confirmed = {key: value - deaths[key] - recovered[key]  for key, value in confirmed.items()}
+c = (
+    Map()
+    .add(&quot;确诊人数&quot;, [*confirmed.items()], &quot;world&quot;, is_map_symbol_show=False)
+    .add(&quot;治愈人数&quot;, [*recovered.items()], &quot;world&quot;, is_map_symbol_show=False)
+    .add(&quot;死亡人数&quot;, [*deaths.items()], &quot;world&quot;, is_map_symbol_show=False)
+    .add(&quot;现有确诊人数&quot;, [*exists_confirmed.items()], &quot;world&quot;, is_map_symbol_show=False)
+    .set_series_opts(label_opts=opts.LabelOpts(is_show=False))
+    .set_global_opts(
+        title_opts=opts.TitleOpts(title=f&#x27;({lastdate})全球疫情现状&#x27;, subtitle=&#x27;由于数据源没有美国的治愈数据,\n所以美国的现有确诊人数并不准确&#x27;),
+        visualmap_opts=opts.VisualMapOpts(max_=200000),  
+
+    )
+)
+c.render_notebook()</code></pre>
+<h3 id="312">3.1.2 全球疫情历史发展情况</h3>
+<pre><code>tl = Timeline()
+tl.add_schema(
+#         is_auto_play=True,
+        is_loop_play=False,
+        play_interval=200,
+    )
+target = confirmed_data.columns[6:].to_list()
+target.reverse()
+target = target[::7]
+target.reverse()
+for dt in target:    
+    confirmed = confirmed_data.groupby(&#x27;Country/Region&#x27;).agg({dt: &#x27;sum&#x27;}).to_dict()[dt]
+    c = (
+        Map()
+        .add(&quot;确诊人数&quot;, [*confirmed.items()], &quot;world&quot;, is_map_symbol_show=False)
+        .set_series_opts(label_opts=opts.LabelOpts(is_show=False))
+        .set_global_opts(
+            title_opts=opts.TitleOpts(title=&quot;全球疫情历史发展情况&quot;),
+            visualmap_opts=opts.VisualMapOpts(max_=200000),  
+            
+        )
+    )
+    tl.add(c, dt)
+tl.render_notebook()</code></pre>
+<h3 id="313-top20">3.1.3 各国确诊人数 TOP20 排行</h3>
+<pre><code>tl = Timeline()
+tl.add_schema(
+#         is_auto_play=True,
+        is_loop_play=False,
+        play_interval=100,
+    )
+
+for dt in confirmed_data.columns[6:]:
+    confirmed = confirmed_data.groupby(&#x27;Country/Region_zh&#x27;).agg({dt: &#x27;sum&#x27;}).sort_values(by=dt, ascending=False)[:20].sort_values(by=dt).to_dict()[dt]
+    bar = (
+        Bar()
+        .add_xaxis([*confirmed.keys()])
+        .add_yaxis(&quot;确诊人数&quot;, [*confirmed.values()], label_opts=opts.LabelOpts(position=&quot;right&quot;))
+        .reversal_axis()
+        .set_global_opts(
+            title_opts=opts.TitleOpts(&quot;各国确诊人数排行 TOP20&quot;)
+        )
+    )
+    tl.add(bar, dt)
+tl.render_notebook()</code></pre>
+<h3 id="314">3.1.4 全球疫情趋势</h3>
+<pre><code>targets = confirmed_data.columns[6:].to_list()
+new_confirmed_list = []
+new_deaths_list = []
+new_recovered_list = []
+exists_confirmed_list = []
+for idx, today in enumerate(targets[1:], 1):
+    yesterday = targets[idx-1]
+    new_confirmed = confirmed_data[today].sum() - confirmed_data[yesterday].sum()
+    new_deaths = deaths_data[today].sum() - deaths_data[yesterday].sum()
+    new_recovered = recovered_data[today].sum() - recovered_data[yesterday].sum()
+    exists_confirmed = confirmed_data[today].sum() - deaths_data[today].sum() - recovered_data[today].sum()
+    new_confirmed_list.append(int(new_confirmed))
+    new_deaths_list.append(int(new_deaths))
+    new_recovered_list.append(int(new_recovered))
+    # 由于数据集中没有美国的治愈数据，所以在统计全球的现有确诊人员和治愈率的时候会有很大误差，代码里面先不做这个处理，期待数据集的完善
+    exists_confirmed_list.append(int(exists_confirmed))
+c = (
+    Line()
+    .add_xaxis(targets[1:])
+    .add_yaxis(&#x27;新增确诊人数&#x27;, new_confirmed_list, label_opts=opts.LabelOpts(is_show=False), is_symbol_show=False)
+    .add_yaxis(&#x27;新增治愈人数&#x27;, new_recovered_list, label_opts=opts.LabelOpts(is_show=False), is_symbol_show=False)
+    .add_yaxis(&#x27;新增死亡人数&#x27;, new_deaths_list, label_opts=opts.LabelOpts(is_show=False), is_symbol_show=False)
+    .add_yaxis(&#x27;现有确诊人数&#x27;, exists_confirmed_list, label_opts=opts.LabelOpts(is_show=False), is_symbol_show=False)
+    .set_global_opts(title_opts=opts.TitleOpts(title=&quot;全球疫情趋势&quot;))
+)
+c.render_notebook()</code></pre>
+<h2 id="32">3.2 中国新冠疫情情况</h2>
+<h3 id="321">3.2.1 中国疫情现状</h3>
+<pre><code>from pyecharts import options as opts
+from pyecharts.charts import Map, Timeline, Bar, Line
+from pyecharts.components import Table
+from pyecharts.options import ComponentTitleOpts
+
+lastdate = confirmed_data.columns[-1]
+confirmed_data_china = confirmed_data[confirmed_data[&#x27;Country/Region&#x27;] == &#x27;China&#x27;]
+deaths_data_china = deaths_data[deaths_data[&#x27;Country/Region&#x27;] == &#x27;China&#x27;]
+recovered_data_china = recovered_data[recovered_data[&#x27;Country/Region&#x27;] == &#x27;China&#x27;]
+
+confirmed_total_china = confirmed_data_china[lastdate].sum()
+deaths_total_china = deaths_data_china[lastdate].sum()
+recovered_total_china = recovered_data_china[lastdate].sum()
+exists_confirmed_china = confirmed_total_china - deaths_total_china - recovered_total_china
+
+deaths_rate_china = deaths_total_china / confirmed_total_china
+recovered_rate_china = recovered_total_china / confirmed_total_china
+
+table = Table()
+
+headers = [&#x27;确诊人数&#x27;, &#x27;死亡人数&#x27;, &#x27;治愈人数&#x27;, &#x27;死亡率&#x27;, &#x27;治愈率&#x27;, &#x27;现有确诊人数&#x27;]
+rows = [
+    [confirmed_total_china, deaths_total_china, recovered_total_china, f&#x27;{deaths_rate_china:.2%}&#x27;, f&#x27;{recovered_rate_china:.2%}&#x27;, exists_confirmed_china],    
+]
+table.add(headers, rows)
+table.set_global_opts(
+    title_opts=ComponentTitleOpts(title=f&#x27;({lastdate})中国疫情情况&#x27;)
+)
+table.render_notebook()</code></pre>
+<pre><code>confirmed = confirmed_data_china.groupby(&#x27;Province/State_zh&#x27;).agg({lastdate: &#x27;sum&#x27;}).to_dict()[lastdate]
+deaths = deaths_data_china.groupby(&#x27;Province/State_zh&#x27;).agg({lastdate: &#x27;sum&#x27;}).to_dict()[lastdate]
+recovered = recovered_data_china.groupby(&#x27;Province/State_zh&#x27;).agg({lastdate: &#x27;sum&#x27;}).to_dict()[lastdate]
+exists_confirmed = {key: value - deaths[key] - recovered[key]  for key, value in confirmed.items()}
+c = (
+    Map()
+    .add(&quot;确诊人数&quot;, [*confirmed.items()], &quot;china&quot;, is_map_symbol_show=False)
+    .add(&quot;治愈人数&quot;, [*recovered.items()], &quot;china&quot;, is_map_symbol_show=False)
+    .add(&quot;死亡人数&quot;, [*deaths.items()], &quot;china&quot;, is_map_symbol_show=False)
+    .add(&quot;现有确诊人数&quot;, [*exists_confirmed.items()], &quot;china&quot;, is_map_symbol_show=False)
+    .set_series_opts(label_opts=opts.LabelOpts(is_show=True))
+    .set_global_opts(
+        title_opts=opts.TitleOpts(title=f&#x27;({lastdate})中国疫情现状&#x27;),
+        visualmap_opts=opts.VisualMapOpts(max_=1000),            
+    )
+)
+c.render_notebook()</code></pre>
+<h3 id="322">3.2.2 中国疫情历史发展情况</h3>
+<pre><code>tl = Timeline()
+tl.add_schema(
+#         is_auto_play=True,
+        is_loop_play=False,
+        play_interval=200,
+    )
+target = confirmed_data_china.columns[6:].to_list()
+target.reverse()
+target = target[::7]
+target.reverse()
+for dt in target:    
+    confirmed = confirmed_data_china.groupby(&#x27;Province/State_zh&#x27;).agg({dt: &#x27;sum&#x27;}).to_dict()[dt]
+    c = (
+        Map()
+        .add(&quot;确诊人数&quot;, [*confirmed.items()], &quot;china&quot;, is_map_symbol_show=False)
+        .set_series_opts(label_opts=opts.LabelOpts(is_show=True))
+        .set_global_opts(
+            title_opts=opts.TitleOpts(title=&#x27;中国疫情历史发展情况&#x27;),
+            visualmap_opts=opts.VisualMapOpts(max_=1000),            
+        )
+    )
+    tl.add(c, dt)
+tl.render_notebook()</code></pre>
+<h3 id="323-top20">3.2.3 各省确诊人数排行 TOP20</h3>
+<pre><code>tl = Timeline()
+tl.add_schema(
+#         is_auto_play=True,
+        is_loop_play=False,
+        play_interval=100,
+    )
+
+for dt in confirmed_data.columns[6:]:
+    confirmed = confirmed_data_china.groupby(&#x27;Province/State_zh&#x27;).agg({dt: &#x27;sum&#x27;}).sort_values(by=dt, ascending=False)[:20].sort_values(by=dt).to_dict()[dt]
+    bar = (
+        Bar()
+        .add_xaxis([*confirmed.keys()])
+        .add_yaxis(&quot;确诊人数&quot;, [*confirmed.values()], label_opts=opts.LabelOpts(position=&quot;right&quot;))
+        .reversal_axis()
+        .set_global_opts(
+            title_opts=opts.TitleOpts(&quot;各省确诊人数排行 TOP20&quot;)
+        )
+    )
+    tl.add(bar, dt)
+tl.render_notebook()</code></pre>
+<h3 id="324">3.2.4 中国疫情趋势</h3>
+<pre><code>targets = confirmed_data_china.columns[6:].to_list()
+new_confirmed_list = []
+new_deaths_list = []
+new_recovered_list = []
+exists_confirmed_list = []
+for idx, today in enumerate(targets[1:], 1):
+    yesterday = targets[idx-1]
+    new_confirmed = confirmed_data_china[today].sum() - confirmed_data_china[yesterday].sum()
+    new_deaths = deaths_data_china[today].sum() - deaths_data_china[yesterday].sum()
+    new_recovered = recovered_data_china[today].sum() - recovered_data_china[yesterday].sum()
+    exists_confirmed = confirmed_data_china[today].sum() - deaths_data_china[today].sum() - recovered_data_china[today].sum()
+    new_confirmed_list.append(int(new_confirmed))
+    new_deaths_list.append(int(new_deaths))
+    new_recovered_list.append(int(new_recovered))
+    exists_confirmed_list.append(int(exists_confirmed))
+c = (
+    Line()
+    .add_xaxis(targets[1:])
+    .add_yaxis(&#x27;新增确诊人数&#x27;, new_confirmed_list, label_opts=opts.LabelOpts(is_show=False), is_symbol_show=False)
+    .add_yaxis(&#x27;新增治愈人数&#x27;, new_recovered_list, label_opts=opts.LabelOpts(is_show=False), is_symbol_show=False)
+    .add_yaxis(&#x27;新增死亡人数&#x27;, new_deaths_list, label_opts=opts.LabelOpts(is_show=False), is_symbol_show=False)
+    .add_yaxis(&#x27;现有确诊人数&#x27;, exists_confirmed_list, label_opts=opts.LabelOpts(is_show=False), is_symbol_show=False)
+    .set_global_opts(title_opts=opts.TitleOpts(title=&quot;中国疫情趋势&quot;))
+)
+c.render_notebook()</code></pre><div class="src"><h4>原始文件</h4><ul><li><a href="https://github.com/TurboWay/bigdata_analyse/blob/main/COVID-19/%E6%96%B0%E5%86%A0%E7%96%AB%E6%83%85%E6%95%B0%E6%8D%AE%E5%88%86%E6%9E%90.ipynb" target="_blank" rel="noopener">新冠疫情数据分析.ipynb</a></li></ul></div>
+</div></div></main>
+<footer>大数据分析项目集 · 数据源自 TurboWay/bigdata_analyse</footer>
+</body></html>
